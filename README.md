@@ -18,7 +18,8 @@ Ask your home a question and get the answer with real Home Assistant cards. Dyna
 
 **Voice:** tap the mic in Ask and speak. The answer is read aloud.
 
-Automations can show messages and cards on it too, with the `dynamic_assist_show` event.
+Automations can show messages and cards on it too, with the `dynamic_assist_show` event, or ask a yes/no question and
+act on the answer. See [Ask a question](docs/reference.md#ask-a-question).
 
 | Ask about a device | Control what you find |
 | --- | --- |

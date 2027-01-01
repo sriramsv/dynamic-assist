@@ -9762,9 +9762,9 @@ function Kt(e, t) {
 	let n = Wt(e.entities ?? e.entity_id, t.entityIds), r = Ht(e.title, Lt), i = Ht(e.message, Rt), a = Ht(e.status, zt), o = Ht(e.query, zt), s = typeof e.navigate == "string" ? e.navigate.trim() : "", c = s && Pt(s) ? {
 		path: s,
 		title: Ht(e.navigate_title, zt) ?? "Open"
-	} : void 0;
-	if (!i && n.length === 0 && !a && !o && !c) return null;
-	let l = e.close_after, u = typeof l == "number" && Number.isFinite(l) && l >= 0 && l <= 600 ? l : 30;
+	} : void 0, f = Ht(e.question, Rt), d = Ht(typeof e.id == "number" ? String(e.id) : e.id, Rt) ?? f, p = f ? [...new Set((Array.isArray(e.answers) ? e.answers : []).map((e) => e === !0 ? "yes" : e === !1 ? "no" : typeof e == "number" ? String(e) : typeof e == "string" ? Ht(e, 40) : void 0).filter((e) => e !== void 0))].slice(0, 4) : [];
+	if (!i && !f && n.length === 0 && !a && !o && !c) return null;
+	let l = e.close_after, u = typeof l == "number" && Number.isFinite(l) && l >= 0 && l <= 600 ? l : f ? 60 : 30;
 	return {
 		...r ? { title: r } : {},
 		...i ? { message: i } : {},
@@ -9772,6 +9772,7 @@ function Kt(e, t) {
 		...a ? { status: a } : {},
 		...o ? { query: o } : {},
 		...c ? { navigate: c } : {},
+		...f ? { question: f, id: d, answers: p.length > 0 ? p : ["yes", "no"] } : {},
 		closeAfter: u
 	};
 }
@@ -9832,11 +9833,16 @@ function Yt(e, t = () => !0, n = () => !1) {
 			let n = e()?.connection;
 			if (!n) return () => void 0;
 			let r, i = !1;
-			return n.subscribeEvents((e) => t(e.data), It).then((e) => {
+			return n.subscribeMessage(t, { type: "dynamic_assist/subscribe" }).then((e) => {
 				i ? e() : r = e;
 			}).catch(() => void 0), () => {
 				i = !0, r?.();
 			};
+		},
+		answer: async (t, n) => {
+			let r = e();
+			if (!r?.callWS) throw Error("Answering is not available here");
+			return r.callWS({ type: "dynamic_assist/answer", question_id: t, answer: n });
 		},
 		user: () => e()?.user ?? null,
 		callService: async (t, n, r, i) => {
@@ -38417,6 +38423,8 @@ function historyAnswer(e, t) {
 // src/components/PushedBody.tsx
 var GP = 4;
 function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavigate: a }) {
+	let [sent, setSent] = (0, _.useState)("");
+	(0, _.useEffect)(() => setSent(""), [e]);
 	let o = IO() !== null && RO(), { sentences: s, hits: c } = (0, _.useMemo)(() => {
 		let n = t.entities(), r = new Map(n.map((e) => [e.entity_id, e])), i = e.status ? WP(e.status, n, t.areas()) : null, a = e.query ? zb(n, t.areas(), e.query, {
 			limit: GP,
@@ -38445,7 +38453,7 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 	return /* @__PURE__ */ (0, B.jsxs)(yu, {
 		"data-pushed": !0,
 		role: "region",
-		"aria-label": e.title ?? "Notice",
+		"aria-label": e.title ?? e.question ?? "Notice",
 		onPointerDownCapture: i,
 		onKeyDownCapture: i,
 		children: [
@@ -38472,6 +38480,12 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 							"aria-live": "polite",
 							children: e.message
 						}) : null,
+						e.question ? /* @__PURE__ */ (0, B.jsx)(Ou, {
+							variant: "body1",
+							role: "status",
+							"aria-live": "polite",
+							children: e.question
+						}) : null,
 						s.map((e) => /* @__PURE__ */ (0, B.jsx)(Ou, {
 							variant: "body1",
 							children: e
@@ -38485,6 +38499,33 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 					children: /* @__PURE__ */ (0, B.jsx)(Ek, { fontSize: "small" })
 				})]
 			}),
+			e.question ? sent === "late" ? /* @__PURE__ */ (0, B.jsx)(Ou, {
+				variant: "body2",
+				role: "alert",
+				sx: { mb: 1.5 },
+				children: "This question is no longer open."
+			}) : /* @__PURE__ */ (0, B.jsx)(oC, {
+				direction: "row",
+				spacing: 1,
+				useFlexGap: !0,
+				sx: {
+					flexWrap: "wrap",
+					mb: 1.5
+				},
+				children: e.answers.map((n) => /* @__PURE__ */ (0, B.jsx)(ZS, {
+					key: n,
+					size: "large",
+					variant: n === e.answers[0] ? "contained" : "outlined",
+					"data-answer": n,
+					sx: { textTransform: "none" },
+					disabled: sent === "sending",
+					onClick: () => {
+						setSent("sending");
+						t.answer(e.id, n).catch(() => setSent("late"));
+					},
+					children: Yn(n)
+				}))
+			}) : null,
 			/* @__PURE__ */ (0, B.jsx)(mk, {
 				targets: l,
 				onNavigate: a
@@ -38498,21 +38539,26 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 }
 // src/components/usePushed.ts
 function qP(e, t, n) {
-	let [r, i] = (0, _.useState)(null), a = (0, _.useRef)(void 0), o = (0, _.useRef)(n);
+	let [r, i] = (0, _.useState)(null), a = (0, _.useRef)(void 0), o = (0, _.useRef)(n), l = (0, _.useRef)(null);
 	o.current = n;
+	l.current = r;
 	let s = (0, _.useCallback)(() => clearTimeout(a.current), []), c = (0, _.useCallback)(() => {
 		s(), i(null);
 	}, [s]);
 	return (0, _.useEffect)(() => {
 		if (!t || !e.subscribeShow) return;
 		let n = e.subscribeShow((t) => {
-			let n = Kt(t, {
-				entityIds: new Set(e.entities().map((e) => e.entity_id)),
-				user: e.user?.() ?? null
-			});
-			n && (s(), i(n), o.current.onShow(), n.closeAfter > 0 && (a.current = setTimeout(() => {
-				i(null), o.current.onExpire();
-			}, n.closeAfter * 1e3)));
+			if (t.type === "dynamic_assist_show") {
+				let n = Kt(t.data, {
+					entityIds: new Set(e.entities().map((e) => e.entity_id)),
+					user: e.user?.() ?? null
+				});
+				n && (s(), i(n), o.current.onShow(), n.closeAfter > 0 && (a.current = setTimeout(() => {
+					i(null), o.current.onExpire();
+				}, n.closeAfter * 1e3)));
+			} else if (t.type === "dynamic_assist_answer" && l.current && l.current.id === t.data.id) {
+				s(), i(null), o.current.onExpire();
+			}
 		});
 		return () => {
 			n(), s();

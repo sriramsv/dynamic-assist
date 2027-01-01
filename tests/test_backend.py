@@ -15,7 +15,7 @@ _pkg = types.ModuleType("gd")  # a stand-in package, so __init__.py (which needs
 _pkg.__path__ = [str(ROOT)]
 sys.modules["gd"] = _pkg
 
-from gd import answer, clean, const, discover, handlers, llm_client, plan, ratelimit, render, resolve  # noqa: E402
+from gd import answer, clean, const, discover, handlers, llm_client, plan, questions, ratelimit, render, resolve  # noqa: E402
 
 AGENT = {"domain": "llama_cpp", "title": "Local", "data": {"base_url": "http://192.168.1.5:8080/v1"}, "options": {"chat_model": "m"}}
 
@@ -163,6 +163,18 @@ class Pure(unittest.TestCase):
         ):
             self.assertEqual(answer.parse_answer(text, devices)["entity_ids"], ids)
         self.assertIsNone(answer.parse_answer("<think>x</think> ", devices))
+
+    def test_a_question_is_read_from_the_event(self) -> None:
+        q = questions.parse_question({"question": " Close\nit? "})
+        self.assertEqual((q.id, q.text, q.answers, q.timeout, q.allows("u", "Sam")), ("Close it?", "Close it?", ("yes", "no"), 60, True))
+        data = {"id": 7, "question": "Go?", "answers": [True, False, "Later", "Later", 5, {}], "close_after": 0, "user": "Sam"}
+        q = questions.parse_question(data)  # YAML reads a bare yes and no as true and false
+        self.assertEqual((q.id, q.answers, q.timeout), ("7", ("yes", "no", "Later", "5"), 0))
+        self.assertEqual([q.allows("u", "sam"), q.allows("u", "Alex"), q.allows("sam", None)], [True, False, True])
+        self.assertEqual(questions.parse_question({"question": "x", "answers": [], "close_after": 9999}).answers, ("yes", "no"))
+        self.assertEqual(questions.parse_question({"question": "x", "close_after": 9999}).timeout, 60)
+        for data in ({}, {"question": " "}, {"question": 5}, {"message": "hi"}):
+            self.assertIsNone(questions.parse_question(data))
 
     def test_no_module_is_mistaken_for_an_ha_llm_platform(self) -> None:
         self.assertFalse((ROOT / "llm.py").exists())

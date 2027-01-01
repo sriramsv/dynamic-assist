@@ -38504,21 +38504,26 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 }
 // src/components/usePushed.ts
 function qP(e, t, n) {
-	let [r, i] = (0, _.useState)(null), a = (0, _.useRef)(void 0), o = (0, _.useRef)(n);
+	let [r, i] = (0, _.useState)(null), a = (0, _.useRef)(void 0), o = (0, _.useRef)(n), l = (0, _.useRef)(null);
 	o.current = n;
+	l.current = r;
 	let s = (0, _.useCallback)(() => clearTimeout(a.current), []), c = (0, _.useCallback)(() => {
 		s(), i(null);
 	}, [s]);
 	return (0, _.useEffect)(() => {
 		if (!t || !e.subscribeShow) return;
 		let n = e.subscribeShow((t) => {
-			let n = Kt(t, {
-				entityIds: new Set(e.entities().map((e) => e.entity_id)),
-				user: e.user?.() ?? null
-			});
-			n && (s(), i(n), o.current.onShow(), n.closeAfter > 0 && (a.current = setTimeout(() => {
-				i(null), o.current.onExpire();
-			}, n.closeAfter * 1e3)));
+			if (t.type === "dynamic_assist_show") {
+				let n = Kt(t.data, {
+					entityIds: new Set(e.entities().map((e) => e.entity_id)),
+					user: e.user?.() ?? null
+				});
+				n && (s(), i(n), o.current.onShow(), n.closeAfter > 0 && (a.current = setTimeout(() => {
+					i(null), o.current.onExpire();
+				}, n.closeAfter * 1e3)));
+			} else if (t.type === "dynamic_assist_answer" && l.current && l.current.id === t.data.id) {
+				s(), i(null), o.current.onExpire();
+			}
 		});
 		return () => {
 			n(), s();

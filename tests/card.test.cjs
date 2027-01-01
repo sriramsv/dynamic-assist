@@ -32,7 +32,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 	const dom = new JSDOM("<!doctype html><body></body>", { url: "http://ha.test/", runScripts: "outside-only", pretendToBeVisual: true });
 	const { window } = dom;
 	t.after(() => window.close());
-	const log = { assist: [], pipelines: [], agents: [], plan: [], sent: [], history: [], configs: [], answered: [] };
+	const log = { assist: [], pipelines: [], agents: [], plan: [], sent: [], history: [], configs: [], answered: [], subscribed: [], refuse: 0, ready: new Set() };
 	log.ask = pipelineReply(log, reply);
 	window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 	window.ResizeObserver = class {
@@ -55,7 +55,8 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : msg.type === "dynamic_assist/pipeline" ? { pipeline } : msg.type === "dynamic_assist/answer" ? (log.answered.push([msg.question_id, msg.answer]), answer()) : []), callService: async () => ({}),
 		connection: {
 			subscribeEvents: async () => () => {}, sendMessagePromise: async () => [], ...log.connection,
-			subscribeMessage: async (send, message) => (message.type === "dynamic_assist/subscribe" ? ((log.push = (type, data) => send({ type: `dynamic_assist_${type}`, data })), () => {}) : (log.connection?.subscribeMessage ?? log.ask)(send, message)),
+			addEventListener: (type, run) => type === "ready" && log.ready.add(run), removeEventListener: (_type, run) => log.ready.delete(run),
+			subscribeMessage: async (send, message, options) => (message.type === "dynamic_assist/subscribe" ? (log.subscribed.push(options), log.refuse-- > 0 ? Promise.reject(new Error("unknown_command")) : ((log.push = (type, data) => send({ type: `dynamic_assist_${type}`, data })), () => {})) : (log.connection?.subscribeMessage ?? log.ask)(send, message)),
 		},
 		callApi: async (_m, _p, body) => (log.assist.push(body.text), log.agents.push(body.agent_id), reply),
 		fetchWithAuth: async (_u, init) => {
@@ -653,6 +654,18 @@ test("asking again replaces that question, and a message shows above the questio
 	card.log.push("show", { id: "a", question: "Second?" });
 	await until(() => pushedLabels(card).join() === "Laundry,Second?,Other?", "the message and both questions");
 	await until(() => pushedLabels(card).join() === "Second?,Other?", "the message to leave, and the first timer not to count");
+});
+
+test("after a restart the card keeps trying until the integration is there", async (t) => {
+	const card = await open(t, { config: { show_events: true } });
+	assert.deepEqual(card.log.subscribed.map((o) => o?.resubscribe), [false], "the card renews it, not the connection");
+	card.log.push = undefined;
+	card.log.refuse = 1; // reconnected, but the integration is still loading
+	card.log.ready.forEach((run) => run());
+	await until(() => card.log.push, "another try", 6000);
+	assert.equal(card.log.subscribed.length, 3);
+	card.log.push("show", { id: "a", question: "Back?" });
+	await until(() => card.has("[data-answer]", false), "the question");
 });
 
 test("a message without a question has no answer buttons", async (t) => {

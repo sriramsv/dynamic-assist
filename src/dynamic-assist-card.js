@@ -9832,11 +9832,18 @@ function Yt(e, t = () => !0, n = () => !1) {
 		subscribeShow: (t) => {
 			let n = e()?.connection;
 			if (!n) return () => void 0;
-			let r, i = !1;
-			return n.subscribeMessage(t, { type: "dynamic_assist/subscribe" }).then((e) => {
-				i ? e() : r = e;
-			}).catch(() => void 0), () => {
-				i = !0, r?.();
+			// After a restart the page reconnects before the integration is loaded, so the card renews this itself until it works.
+			let r, i = !1, a, o = 0, s = () => {
+				clearTimeout(a);
+				let e = ++o;
+				n.subscribeMessage(t, { type: "dynamic_assist/subscribe" }, { resubscribe: !1 }).then((t) => {
+					i || e !== o ? t() : r = t;
+				}).catch(() => {
+					i || e !== o || (a = setTimeout(s, 3e3));
+				});
+			};
+			return n.addEventListener?.("ready", s), s(), () => {
+				i = !0, clearTimeout(a), n.removeEventListener?.("ready", s), r?.();
 			};
 		},
 		answer: async (t, n) => {

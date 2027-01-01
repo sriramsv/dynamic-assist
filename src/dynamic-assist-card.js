@@ -38538,37 +38538,49 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 	});
 }
 // src/components/usePushed.ts
+// What automations show: at most one message, then the open questions, newest first. Each has its own timer.
 function qP(e, t, n) {
-	let [r, i] = (0, _.useState)(null), a = (0, _.useRef)(void 0), o = (0, _.useRef)(n), l = (0, _.useRef)(null);
+	let [r, i] = (0, _.useState)([]), a = (0, _.useRef)(new Map()), o = (0, _.useRef)(n), l = (0, _.useRef)(r);
 	o.current = n;
-	l.current = r;
-	let s = (0, _.useCallback)(() => clearTimeout(a.current), []), c = (0, _.useCallback)(() => {
-		s(), i(null);
-	}, [s]);
+	let u = (0, _.useCallback)((e) => i(l.current = e), []), s = (0, _.useCallback)((e) => {
+		clearTimeout(a.current.get(e)), a.current.delete(e);
+	}, []), f = (0, _.useCallback)(() => [...a.current.keys()].forEach(s), [s]), d = (0, _.useCallback)((e) => {
+		s(e), u(l.current.filter((t) => t.key !== e));
+		return l.current.length === 0;
+	}, [s, u]), c = (0, _.useCallback)(() => {
+		f(), l.current.length > 0 && u([]);
+	}, [f, u]);
 	return (0, _.useEffect)(() => {
 		if (!t || !e.subscribeShow) return;
-		let n = e.subscribeShow((t) => {
-			if (t.type === "dynamic_assist_show") {
-				let n = Kt(t.data, {
-					entityIds: new Set(e.entities().map((e) => e.entity_id)),
-					user: e.user?.() ?? null
-				});
-				n && (s(), i(n), o.current.onShow(), n.closeAfter > 0 && (a.current = setTimeout(() => {
-					i(null), o.current.onExpire();
-				}, n.closeAfter * 1e3)));
-			} else if (t.type === "dynamic_assist_answer" && l.current && l.current.id === t.data.id) {
-				s(), i(null), o.current.onExpire();
-			}
+		let n = (e) => {
+			l.current.some((t) => t.key === e) && d(e) && o.current.onExpire();
+		}, r = e.subscribeShow((t) => {
+			if (t.type === "dynamic_assist_answer") return n(`question ${t.data.id}`);
+			if (t.type !== "dynamic_assist_show") return;
+			let r = Kt(t.data, {
+				entityIds: new Set(e.entities().map((e) => e.entity_id)),
+				user: e.user?.() ?? null
+			});
+			if (!r) return;
+			let i = r.question ? `question ${r.id}` : "message", c = l.current.filter((e) => e.key !== i);
+			s(i), u([...c.filter((e) => !e.question), {
+				...r,
+				key: i
+			}, ...c.filter((e) => e.question)]), o.current.onShow(), r.closeAfter > 0 && a.current.set(i, setTimeout(() => n(i), r.closeAfter * 1e3));
 		});
 		return () => {
-			n(), s();
+			r(), f();
 		};
 	}, [
 		e,
 		t,
-		s
+		s,
+		f,
+		d,
+		u
 	]), {
-		pushed: r,
+		pushed: r.length > 0 ? r : null,
+		remove: d,
 		dismiss: c,
 		engage: s
 	};
@@ -38843,16 +38855,24 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		routed: ce,
 		pinned: y !== "auto",
 		onSwitch: se.switchTo
-	})] }), Ue = (ue ? /* @__PURE__ */ (0, B.jsx)(KP, {
-		request: ue,
-		host: x,
-		columns: h,
-		onDismiss: () => {
-			le.dismiss(), ee(!1);
-		},
-		onEngage: le.engage,
-		onNavigate: xe
-	}) : null) ?? (asking ? He : Re), We = d != null && d !== !1, Ge = !w && (We ? asking || ue !== null ? _e : j.trim() !== "" : !0);
+	})] }), Ue = (ue ? ue.map((e, t) => /* @__PURE__ */ (0, B.jsx)(yu, {
+		sx: t > 0 ? {
+			mt: 2,
+			pt: 2,
+			borderTop: 1,
+			borderColor: "divider"
+		} : void 0,
+		children: /* @__PURE__ */ (0, B.jsx)(KP, {
+			request: e,
+			host: x,
+			columns: h,
+			onDismiss: () => {
+				le.remove(e.key) && ee(!1);
+			},
+			onEngage: () => le.engage(e.key),
+			onNavigate: xe
+		})
+	}, e.key)) : null) ?? (asking ? He : Re), We = d != null && d !== !1, Ge = !w && (We ? asking || ue !== null ? _e : j.trim() !== "" : !0);
 	return /* @__PURE__ */ (0, B.jsxs)(B.Fragment, { children: [
 		/* @__PURE__ */ (0, B.jsxs)(yu, {
 			ref: fe,

@@ -80,6 +80,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		},
 		route: () => root().querySelector("[data-route]")?.getAttribute("data-route"),
 		click: (selector) => root().querySelector(selector).click(),
+		all: (selector) => [...root().querySelectorAll(selector)],
 		has: (selector, inApp = true) => root().querySelector(inApp ? `#app ${selector}` : selector) !== null,
 		popup: () => {
 			const popper = root().querySelector(".MuiPopper-root");
@@ -623,6 +624,35 @@ test("a question can have its own answers, and says so when it is too late", asy
 	card.click('[data-answer="In an hour"]');
 	await until(() => card.text().includes("no longer open"), "the message");
 	assert.deepEqual(card.log.answered, [["Start the vacuum?", "In an hour"]]);
+});
+
+const pushedLabels = (card) => card.all("[data-pushed]").map((e) => e.getAttribute("aria-label"));
+
+test("questions wait side by side, newest first, and each leaves on its own", async (t) => {
+	const card = await open(t, { config: { show_events: true } });
+	const ask = (id, more) => card.log.push("show", { id, question: `${id}?`, ...more });
+	ask("a"), ask("b"), ask("c", { close_after: 0.3 });
+	await until(() => pushedLabels(card).join() === "c?,b?,a?", "three questions");
+	await until(() => pushedLabels(card).join() === "b?,a?", "only c to time out");
+	card.click('[aria-label="a?"] [data-answer=no]');
+	await until(() => card.log.answered.length === 1, "the answer");
+	assert.deepEqual(card.log.answered, [["a", "no"]]);
+	assert.ok(card.all('[aria-label="b?"] [data-answer]').every((b) => !b.disabled), "b can still be answered");
+	card.log.push("answer", { id: "a", answer: "no" });
+	await until(() => pushedLabels(card).join() === "b?", "a to leave");
+	card.click("[data-pushed-dismiss]");
+	await until(() => pushedLabels(card).length === 0, "the popup to close");
+});
+
+test("asking again replaces that question, and a message shows above the questions", async (t) => {
+	const card = await open(t, { config: { show_events: true } });
+	card.log.push("show", { id: "a", question: "First?", close_after: 0.3 });
+	card.log.push("show", { id: "b", question: "Other?" });
+	card.log.push("show", { message: "Old", title: "Old" });
+	card.log.push("show", { message: "Laundry", title: "Laundry", close_after: 1 });
+	card.log.push("show", { id: "a", question: "Second?" });
+	await until(() => pushedLabels(card).join() === "Laundry,Second?,Other?", "the message and both questions");
+	await until(() => pushedLabels(card).join() === "Second?,Other?", "the message to leave, and the first timer not to count");
 });
 
 test("a message without a question has no answer buttons", async (t) => {

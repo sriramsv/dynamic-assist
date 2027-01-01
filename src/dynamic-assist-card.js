@@ -35231,7 +35231,8 @@ var Ek = Vu(/*#__PURE__*/ (0, B.jsx)("path", { d: "M19 6.41 17.59 5 12 10.59 6.4
 	pinned: !0,
 	foldable: !1,
 	fold: () => void 0,
-	expand: () => void 0
+	expand: () => void 0,
+	hold: () => void 0
 }, Nk = {
 	width: Ak,
 	[jk]: { width: 380 }
@@ -35257,15 +35258,19 @@ var Fk = (e) => e instanceof HTMLElement && e.id === "portals", Ik = (e) => e in
 	"&:hover": { bgcolor: "var(--secondary-background-color, rgba(127,127,127,.15))" }
 };
 function Rk({ label: e, closeAfter: t, pinned: n, children: r }) {
-	let [i, a] = (0, _.useState)(!1), o = (0, _.useRef)(null), s = (0, _.useRef)(null), c = (0, _.useRef)(null), l = (0, _.useRef)(void 0), u = (0, _.useId)(), d = e || "Search and ask", f = (0, _.useRef)(!0), p = (0, _.useCallback)((e = {}) => {
+	let [i, a] = (0, _.useState)(!1), o = (0, _.useRef)(null), s = (0, _.useRef)(null), c = (0, _.useRef)(null), l = (0, _.useRef)(void 0), u = (0, _.useId)(), d = e || "Search and ask", [held, hold] = (0, _.useState)(!1), f = (0, _.useRef)(!0), p = (0, _.useCallback)((e = {}) => {
 		f.current = e.focus !== !1, a(!0);
 	}, []), m = (0, _.useCallback)(() => {
 		f.current = !0, a((e) => !e);
 	}, []), h = (0, _.useCallback)((e = !1) => {
 		a(!1), e && requestAnimationFrame(() => c.current?.focus({ preventScroll: !0 }));
 	}, []), g = (0, _.useCallback)(() => {
-		clearTimeout(l.current), i && t > 0 && (l.current = setTimeout(() => a(!1), t * kk));
-	}, [i, t]);
+		clearTimeout(l.current), i && t > 0 && !held && (l.current = setTimeout(() => a(!1), t * kk));
+	}, [
+		i,
+		t,
+		held
+	]);
 	(0, _.useEffect)(() => (g(), () => clearTimeout(l.current)), [g]), (0, _.useEffect)(() => {
 		if (!i) return;
 		let e = (e) => {
@@ -35290,7 +35295,8 @@ function Rk({ label: e, closeAfter: t, pinned: n, children: r }) {
 		pinned: n,
 		foldable: !0,
 		fold: h,
-		expand: p
+		expand: p,
+		hold
 	}), [
 		i,
 		n,
@@ -38731,7 +38737,8 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		g,
 		Ce
 	]);
-	let we = (0, _.useCallback)(() => ee(!1), []);
+	let we = (0, _.useCallback)(() => ee(!1), []), hold = S?.hold, waiting = ue !== null && ue.some((e) => e.question);
+	(0, _.useEffect)(() => hold?.(waiting), [hold, waiting]); // no folding away an open question
 	(0, _.useEffect)(() => {
 		C && ee(!1);
 	}, [C]), YP(w && F && !C, fe, z, we);

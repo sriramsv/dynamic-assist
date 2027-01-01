@@ -668,6 +668,26 @@ test("after a restart the card keeps trying until the integration is there", asy
 	await until(() => card.has("[data-answer]", false), "the question");
 });
 
+test("the chip does not fold away while a question is open", async (t) => {
+	const card = await open(t, { config: { chip: true, close_after: 0.005 } }); // folds after 0.3 s
+	const unfolded = () => card.has("[aria-expanded=true]", false);
+	card.log.push("show", { id: "a", question: "First?" });
+	card.log.push("show", { id: "b", question: "Second?" });
+	await until(() => pushedLabels(card).length === 2, "both questions");
+	card.click('[aria-label="Second?"] [data-answer=yes]');
+	card.log.push("answer", { id: "b", answer: "yes" });
+	await new Promise((r) => setTimeout(r, 900));
+	assert.deepEqual([pushedLabels(card), unfolded()], [["First?"], true]);
+	card.log.push("answer", { id: "a", answer: "no" });
+	await until(() => !unfolded(), "the chip to fold after the last answer");
+	card.click("[aria-expanded=false]");
+	await until(unfolded, "the chip to unfold");
+	await until(() => !unfolded(), "the idle timer to work again");
+	card.log.push("show", { message: "Laundry", close_after: 0 });
+	await until(unfolded, "the message");
+	await until(() => !unfolded(), "a message to fold away as before");
+});
+
 test("a message without a question has no answer buttons", async (t) => {
 	const card = await open(t, { config: { show_events: true } });
 	card.log.push("show", { message: "Laundry is done", answers: ["yes"] });

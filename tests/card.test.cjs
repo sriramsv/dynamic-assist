@@ -599,10 +599,11 @@ test("a siren asks before it switches", async (t) => {
 });
 
 test("a question from an automation: a tap sends the answer, and every screen closes when it is answered", async (t) => {
-	const card = await open(t, { config: { show_events: true }, states: MANY });
+	const card = await open(t, { config: { show_events: true }, states: MANY, native: true });
 	card.log.push("show", { id: "garage", title: "Garage", question: "Close it?", entities: ["cover.garage"] });
 	await until(() => card.has("[data-answer]", false), "the buttons");
-	assert.match(card.text(), /Garage[^]*Close it\?[^]*Yes[^]*No[^]*Garage door/);
+	assert.match(card.text(), /Garage[^]*Close it\?[^]*Yes[^]*No/);
+	await until(() => card.log.configs.some((c) => c.entity === "cover.garage"), "the device card");
 	card.click("[data-answer=yes]");
 	await until(() => card.log.answered.length === 1, "the answer");
 	assert.deepEqual(card.log.answered, [["garage", "yes"]]);

@@ -365,8 +365,8 @@ In Ask, the mic button records a question and the answer is read aloud. Typed qu
 ## Show things from automations
 
 An automation (or a script, or Developer Tools) can put something on the card by firing the `dynamic_assist_show` event. The card
-unfolds its chip, shows it, and folds it again after `close_after` seconds. It needs no restart and no service: the card listens on
-the connection the dashboard already has. A chip listens by default; a plain card needs `show_events: true`.
+unfolds its chip, shows it, and folds it again after `close_after` seconds. It needs no service, and works for users
+who are not administrators. A chip listens by default; a plain card needs `show_events: true`.
 
 ```yaml
 automation:
@@ -412,9 +412,49 @@ At least one of `message`, `entities`, `status`, `query` or `navigate` is needed
         event_data: { title: Night check, status: "front door status" }
 ```
 
+### Ask a question
+
+Add a `question` and the popup gets answer buttons. The answer comes back as a `dynamic_assist_answer` event, so the whole exchange is
+events:
+
+```yaml
+actions:
+  - event: dynamic_assist_show
+    event_data:
+      id: garage_open
+      title: Garage
+      question: The garage has been open for 10 minutes. Close it?
+      entities: [cover.garage_door]
+      close_after: 60
+  - wait_for_trigger:
+      - trigger: event
+        event_type: dynamic_assist_answer
+        event_data: { id: garage_open }
+    timeout: 70
+  - if: "{{ wait.trigger is not none and wait.trigger.event.data.answer == 'yes' }}"
+    then:
+      - action: cover.close_cover
+        target: { entity_id: cover.garage_door }
+```
+
+| Field | What it does |
+| --- | --- |
+| `question` | The question, plain text (up to 300 characters). |
+| `answers` | Up to 4 answers of your own, each up to 40 characters: `[Now, In an hour, Skip]`. Default `yes` and `no`. |
+| `id` | A name to recognise the answer by. Default: the text of the question. |
+| `close_after` | Seconds to wait for an answer, default 60. `0` waits until someone answers. |
+
+The other fields above work too. `dynamic_assist_answer` carries `id`, `question` and `answer`: the answer exactly as you wrote it, or
+`no_answer` when the time is up. Who tapped is in the event's `context.user_id`. Each question gets one answer: the first tap wins, and
+the popup closes on every screen. With `user`, only that person can answer. Dismissing the popup only hides it on that screen. A restart
+of Home Assistant drops open questions without an answer, so give the wait a `timeout`.
+
+Anyone who can reach a screen can tap, so do not use it to unlock or disarm something. Do not rely on it alone for something important:
+a question only reaches dashboards that are open when it is asked.
+
 Good to know: it only appears on dashboards that are open and visible (a sleeping phone shows it when it wakes), and only on views that
 include the card (the Ask chip is on every view). Text is shown as plain text, never as HTML; paths must be internal; and the card only
-**shows** things: nothing is changed unless someone taps a card. A newer event replaces an older one, and a message arriving while you are
+**shows** things: nothing is changed unless someone taps. A newer event replaces an older one (a replaced question ends as `no_answer` when its time is up), and a message arriving while you are
 using the bar replaces what was on screen (typing, the clear button, Escape or the x dismiss it). To try it, open Developer Tools,
 Events, fire `dynamic_assist_show` with `{"message": "Hello", "entities": ["light.some_light"]}`.
 

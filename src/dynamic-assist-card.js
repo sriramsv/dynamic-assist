@@ -38453,7 +38453,7 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 	return /* @__PURE__ */ (0, B.jsxs)(yu, {
 		"data-pushed": !0,
 		role: "region",
-		"aria-label": e.title ?? "Notice",
+		"aria-label": e.title ?? e.question ?? "Notice",
 		onPointerDownCapture: i,
 		onKeyDownCapture: i,
 		children: [
@@ -38482,6 +38482,8 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 						}) : null,
 						e.question ? /* @__PURE__ */ (0, B.jsx)(Ou, {
 							variant: "body1",
+							role: "status",
+							"aria-live": "polite",
 							children: e.question
 						}) : null,
 						s.map((e) => /* @__PURE__ */ (0, B.jsx)(Ou, {
@@ -38500,6 +38502,7 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 			e.question ? sent === "late" ? /* @__PURE__ */ (0, B.jsx)(Ou, {
 				variant: "body2",
 				role: "alert",
+				sx: { mb: 1.5 },
 				children: "This question is no longer open."
 			}) : /* @__PURE__ */ (0, B.jsx)(oC, {
 				direction: "row",
@@ -38514,6 +38517,7 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 					size: "large",
 					variant: n === e.answers[0] ? "contained" : "outlined",
 					"data-answer": n,
+					sx: { textTransform: "none" },
 					disabled: sent === "sending",
 					onClick: () => {
 						setSent("sending");

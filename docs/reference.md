@@ -239,7 +239,7 @@ grid_options:
 |---|---|---|
 | `chip` | `false` | Show only a round chip (search icon). A tap unfolds the bar and focuses the input; the chip becomes a close button. |
 | `chip_label` | none | Text next to the icon (max 20 characters), for example `Ask`. Without it the chip is icon-only. |
-| `close_after` | `2` | Minutes of inactivity before the bar folds again. `0` never. Typing, focus, pointer or key activity inside the card restarts the timer. It does not run while a question from an automation is open. |
+| `close_after` | `2` | Minutes of inactivity before the bar folds again. `0` never. Typing, focus, pointer or key activity inside the card restarts the timer. While a question from an automation is open, neither this timer nor a tap outside folds the bar. |
 | `position` | `inline` | `bottom-right` pins the card (fixed) above the navbar: 8px from the right and above the 56px navbar on phones, 16px/16px from 1100px wide. |
 | `offset_bottom`, `offset_right` | unset | Pixel overrides (0..400) for the pinned layout, on every screen size. |
 

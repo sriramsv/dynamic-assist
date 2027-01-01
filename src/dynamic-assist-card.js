@@ -35272,13 +35272,17 @@ function Rk({ label: e, closeAfter: t, pinned: n, children: r }) {
 		held
 	]);
 	(0, _.useEffect)(() => (g(), () => clearTimeout(l.current)), [g]), (0, _.useEffect)(() => {
-		if (!i) return;
+		if (!i || held) return;
 		let e = (e) => {
 			let t = e.composedPath();
 			t.includes(o.current) || t.some(Fk) || t.some(Ik) || h(!1);
 		};
 		return document.addEventListener("pointerdown", e, !0), () => document.removeEventListener("pointerdown", e, !0);
-	}, [i, h]), (0, _.useEffect)(() => {
+	}, [
+		i,
+		h,
+		held
+	]), (0, _.useEffect)(() => {
 		if (!i) return;
 		if (!f.current) {
 			f.current = !0;
@@ -38600,12 +38604,12 @@ function qP(e, t, n) {
 }
 // src/components/usePopoverDismiss.ts
 var JP = (e) => e instanceof HTMLElement && e.id === "portals";
-function YP(e, t, n, r) {
+function YP(e, t, n, r, a) {
 	(0, _.useEffect)(() => {
 		if (!e) return;
 		let i = (e) => {
 			let i = e.composedPath();
-			i.includes(t.current) || i.includes(n.current) || i.some(JP) || r();
+			a || i.includes(t.current) || i.includes(n.current) || i.some(JP) || r();
 		};
 		return document.addEventListener("pointerdown", i, !0), document.addEventListener("hass-more-info", r, !0), () => {
 			document.removeEventListener("pointerdown", i, !0), document.removeEventListener("hass-more-info", r, !0);
@@ -38614,7 +38618,8 @@ function YP(e, t, n, r) {
 		e,
 		t,
 		n,
-		r
+		r,
+		a
 	]);
 }
 var XP = [
@@ -38741,7 +38746,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	(0, _.useEffect)(() => hold?.(waiting), [hold, waiting]); // no folding away an open question
 	(0, _.useEffect)(() => {
 		C && ee(!1);
-	}, [C]), YP(w && F && !C, fe, z, we);
+	}, [C]), YP(w && F && !C, fe, z, we, waiting);
 	let Te = (e) => {
 		O(e), M(e), P(0), w && ee(e.trim() !== "");
 	}, silence = () => {

@@ -449,13 +449,17 @@ The other fields above work too. `dynamic_assist_answer` carries `id`, `question
 the popup closes on every screen. With `user`, only that person can answer. Dismissing the popup only hides it on that screen. A restart
 of Home Assistant drops open questions without an answer, so give the wait a `timeout`.
 
+Several questions can wait at once. Give each its own `id`: they show together, newest first and below any message, each with its own
+buttons and time limit. Asking again with the same `id` replaces that question and restarts its time.
+
 Anyone who can reach a screen can tap, so do not use it to unlock or disarm something. Do not rely on it alone for something important:
 a question only reaches dashboards that are open when it is asked.
 
 Good to know: it only appears on dashboards that are open and visible (a sleeping phone shows it when it wakes), and only on views that
 include the card (the Ask chip is on every view). Text is shown as plain text, never as HTML; paths must be internal; and the card only
-**shows** things: nothing is changed unless someone taps. A newer event replaces an older one (a replaced question ends as `no_answer` when its time is up), and a message arriving while you are
-using the bar replaces what was on screen (typing, the clear button, Escape or the x dismiss it). To try it, open Developer Tools,
+**shows** things: nothing is changed unless someone taps. A newer message replaces an older one; a question stays until it is answered, out of time or
+dismissed. Anything arriving while you are using the bar replaces what was on screen. The x dismisses one; typing, the clear button and
+Escape dismiss all. To try it, open Developer Tools,
 Events, fire `dynamic_assist_show` with `{"message": "Hello", "entities": ["light.some_light"]}`.
 
 ## One clear match

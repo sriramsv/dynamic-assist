@@ -9833,11 +9833,16 @@ function Yt(e, t = () => !0, n = () => !1) {
 			let n = e()?.connection;
 			if (!n) return () => void 0;
 			let r, i = !1;
-			return n.subscribeEvents((e) => t(e.data), It).then((e) => {
+			return n.subscribeMessage(t, { type: "dynamic_assist/subscribe" }).then((e) => {
 				i ? e() : r = e;
 			}).catch(() => void 0), () => {
 				i = !0, r?.();
 			};
+		},
+		answer: async (t, n) => {
+			let r = e();
+			if (!r?.callWS) throw Error("Answering is not available here");
+			return r.callWS({ type: "dynamic_assist/answer", question_id: t, answer: n });
 		},
 		user: () => e()?.user ?? null,
 		callService: async (t, n, r, i) => {

@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from . import const as c
+from .events import OpenQuestions, ws_answer, ws_subscribe
 from .handlers import Backend
 from .ratelimit import RateLimiter
 from .resolve import LazyLlm, Resolver
@@ -28,6 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     resolver = Resolver(lambda: pipeline_agent(hass, chosen_pipeline(entry)))
     domain_data = hass.data.setdefault(c.DOMAIN, {})
     domain_data["entry"] = entry
+    domain_data["questions"] = OpenQuestions(hass, entry)
     domain_data["backend"] = Backend(
         LazyLlm(session, resolver, "plan"),
         LazyLlm(session, resolver, "render"),
@@ -38,7 +40,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(PlanView(hass))
         hass.http.register_view(RenderView(hass))
         hass.http.register_view(ProvidersView(hass))
-        websocket_api.async_register_command(hass, ws_pipeline)
+        for command in (ws_pipeline, ws_subscribe, ws_answer):
+            websocket_api.async_register_command(hass, command)
         domain_data["_views"] = True
         if _FRONTEND_DIR.is_dir():
             await hass.http.async_register_static_paths([StaticPathConfig(c.URL_BASE, str(_FRONTEND_DIR), False)])
@@ -50,6 +53,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    for key in ("backend", "entry"):
+    for key in ("backend", "entry", "questions"):
         hass.data.get(c.DOMAIN, {}).pop(key, None)
     return True

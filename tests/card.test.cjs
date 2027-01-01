@@ -28,11 +28,11 @@ async function until(check, what, ms = 4000) {
 	assert.fail(`timed out waiting for ${what}`);
 }
 
-async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false, failed = false, thinking, voice, pipeline = null } = {}) {
+async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false, failed = false, thinking, voice, pipeline = null, answer = async () => ({}) } = {}) {
 	const dom = new JSDOM("<!doctype html><body></body>", { url: "http://ha.test/", runScripts: "outside-only", pretendToBeVisual: true });
 	const { window } = dom;
 	t.after(() => window.close());
-	const log = { assist: [], pipelines: [], agents: [], plan: [], sent: [], history: [], configs: [] };
+	const log = { assist: [], pipelines: [], agents: [], plan: [], sent: [], history: [], configs: [], answered: [] };
 	log.ask = pipelineReply(log, reply);
 	window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 	window.ResizeObserver = class {
@@ -52,8 +52,11 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		entities: Object.fromEntries(states.map(({ entity_id }) => [entity_id, { entity_id, area_id: entity_id.includes("bedroom") ? "bedroom" : null }])),
 		devices: {}, areas: { bedroom: { area_id: "bedroom", name: "Bedroom" } }, floors: {}, panels: {}, services: {}, language: "en", locale: { language: "en" },
 		themes: { darkMode: false }, user: { id: "u", name: "u" }, config: {}, localize: () => "",
-		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : msg.type === "dynamic_assist/pipeline" ? { pipeline } : []), callService: async () => ({}),
-		connection: { subscribeEvents: async () => () => {}, sendMessagePromise: async () => [], subscribeMessage: log.ask, ...log.connection },
+		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : msg.type === "dynamic_assist/pipeline" ? { pipeline } : msg.type === "dynamic_assist/answer" ? (log.answered.push([msg.question_id, msg.answer]), answer()) : []), callService: async () => ({}),
+		connection: {
+			subscribeEvents: async () => () => {}, sendMessagePromise: async () => [], ...log.connection,
+			subscribeMessage: async (send, message) => (message.type === "dynamic_assist/subscribe" ? ((log.push = (type, data) => send({ type: `dynamic_assist_${type}`, data })), () => {}) : (log.connection?.subscribeMessage ?? log.ask)(send, message)),
+		},
 		callApi: async (_m, _p, body) => (log.assist.push(body.text), log.agents.push(body.agent_id), reply),
 		fetchWithAuth: async (_u, init) => {
 			const body = JSON.parse(init.body);
@@ -593,6 +596,39 @@ test("a siren asks before it switches", async (t) => {
 	assert.equal(tap_action.action, "toggle");
 	assert.ok(tap_action.confirmation.text);
 	assert.equal(features, undefined);
+});
+
+test("a question from an automation: a tap sends the answer, and every screen closes when it is answered", async (t) => {
+	const card = await open(t, { config: { show_events: true }, states: MANY });
+	card.log.push("show", { id: "garage", title: "Garage", question: "Close it?", entities: ["cover.garage"] });
+	await until(() => card.has("[data-answer]", false), "the buttons");
+	assert.match(card.text(), /Garage[^]*Close it\?[^]*Yes[^]*No[^]*Garage door/);
+	card.click("[data-answer=yes]");
+	await until(() => card.log.answered.length === 1, "the answer");
+	assert.deepEqual(card.log.answered, [["garage", "yes"]]);
+	card.log.push("answer", { id: "another", answer: "no" });
+	await new Promise((r) => setTimeout(r, 100));
+	assert.ok(card.has("[data-answer]", false), "another question's answer leaves it open");
+	card.log.push("answer", { id: "garage", answer: "yes" });
+	await until(() => !card.has("[data-answer]", false), "the popup to close");
+});
+
+test("a question can have its own answers, and says so when it is too late", async (t) => {
+	const card = await open(t, { config: { show_events: true }, answer: async () => { throw new Error("gone"); } });
+	card.log.push("show", { question: "Start the vacuum?", answers: ["Now", "In an hour", true, 5, "Now", "sixth"] });
+	await until(() => card.has("[data-answer]", false), "the buttons");
+	assert.match(card.text(), /Now[^]*In an hour[^]*Yes[^]*5/);
+	assert.doesNotMatch(card.text(), /sixth/);
+	card.click('[data-answer="In an hour"]');
+	await until(() => card.text().includes("no longer open"), "the message");
+	assert.deepEqual(card.log.answered, [["Start the vacuum?", "In an hour"]]);
+});
+
+test("a message without a question has no answer buttons", async (t) => {
+	const card = await open(t, { config: { show_events: true } });
+	card.log.push("show", { message: "Laundry is done", answers: ["yes"] });
+	await until(() => card.text().includes("Laundry is done"), "the message");
+	assert.ok(!card.has("[data-answer]", false));
 });
 
 // A microphone, speaker and Assist pipeline that hear `heard` and record what is said.

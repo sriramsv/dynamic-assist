@@ -9762,9 +9762,9 @@ function Kt(e, t) {
 	let n = Wt(e.entities ?? e.entity_id, t.entityIds), r = Ht(e.title, Lt), i = Ht(e.message, Rt), a = Ht(e.status, zt), o = Ht(e.query, zt), s = typeof e.navigate == "string" ? e.navigate.trim() : "", c = s && Pt(s) ? {
 		path: s,
 		title: Ht(e.navigate_title, zt) ?? "Open"
-	} : void 0;
-	if (!i && n.length === 0 && !a && !o && !c) return null;
-	let l = e.close_after, u = typeof l == "number" && Number.isFinite(l) && l >= 0 && l <= 600 ? l : 30;
+	} : void 0, f = Ht(e.question, Rt), d = Ht(typeof e.id == "number" ? String(e.id) : e.id, Rt) ?? f, p = f ? [...new Set((Array.isArray(e.answers) ? e.answers : []).map((e) => e === !0 ? "yes" : e === !1 ? "no" : typeof e == "number" ? String(e) : typeof e == "string" ? Ht(e, 40) : void 0).filter((e) => e !== void 0))].slice(0, 4) : [];
+	if (!i && !f && n.length === 0 && !a && !o && !c) return null;
+	let l = e.close_after, u = typeof l == "number" && Number.isFinite(l) && l >= 0 && l <= 600 ? l : f ? 60 : 30;
 	return {
 		...r ? { title: r } : {},
 		...i ? { message: i } : {},
@@ -9772,6 +9772,7 @@ function Kt(e, t) {
 		...a ? { status: a } : {},
 		...o ? { query: o } : {},
 		...c ? { navigate: c } : {},
+		...f ? { question: f, id: d, answers: p.length > 0 ? p : ["yes", "no"] } : {},
 		closeAfter: u
 	};
 }

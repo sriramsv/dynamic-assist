@@ -72,6 +72,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 	await until(() => root().querySelector("input"), "the search box");
 	return {
 		log,
+		window,
 		text: () => root().textContent,
 		cards: () => {
 			const copy = window.document.createElement("div");
@@ -666,6 +667,34 @@ test("after a restart the card keeps trying until the integration is there", asy
 	assert.equal(card.log.subscribed.length, 3);
 	card.log.push("show", { id: "a", question: "Back?" });
 	await until(() => card.has("[data-answer]", false), "the question");
+});
+
+test("the chip does not fold away while a question is open", async (t) => {
+	const card = await open(t, { config: { chip: true, close_after: 0.005 } }); // folds after 0.3 s
+	const unfolded = () => card.has("[aria-expanded=true]", false);
+	card.log.push("show", { id: "a", question: "First?" });
+	card.log.push("show", { id: "b", question: "Second?" });
+	await until(() => pushedLabels(card).length === 2, "both questions");
+	const tapElsewhere = () => card.window.document.body.dispatchEvent(new card.window.MouseEvent("pointerdown", { bubbles: true, composed: true }));
+	tapElsewhere();
+	await new Promise((r) => setTimeout(r, 100));
+	assert.deepEqual([pushedLabels(card), unfolded()], [["Second?", "First?"], true], "a tap elsewhere leaves them");
+	card.click('[aria-label="Second?"] [data-answer=yes]');
+	card.log.push("answer", { id: "b", answer: "yes" });
+	await new Promise((r) => setTimeout(r, 900));
+	assert.deepEqual([pushedLabels(card), unfolded()], [["First?"], true]);
+	card.log.push("answer", { id: "a", answer: "no" });
+	await until(() => !unfolded(), "the chip to fold after the last answer");
+	card.click("[aria-expanded=false]");
+	await until(unfolded, "the chip to unfold");
+	await until(() => !unfolded(), "the idle timer to work again");
+	card.log.push("show", { message: "Laundry", close_after: 0 });
+	await until(unfolded, "the message");
+	await until(() => !unfolded(), "a message to fold away as before");
+	card.log.push("show", { message: "Laundry", close_after: 0 });
+	await until(unfolded, "the message again");
+	tapElsewhere();
+	await until(() => !unfolded(), "a tap elsewhere to fold a message", 250);
 });
 
 test("a message without a question has no answer buttons", async (t) => {

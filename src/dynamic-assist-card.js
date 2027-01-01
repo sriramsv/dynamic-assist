@@ -38423,6 +38423,8 @@ function historyAnswer(e, t) {
 // src/components/PushedBody.tsx
 var GP = 4;
 function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavigate: a }) {
+	let [sent, setSent] = (0, _.useState)("");
+	(0, _.useEffect)(() => setSent(""), [e]);
 	let o = IO() !== null && RO(), { sentences: s, hits: c } = (0, _.useMemo)(() => {
 		let n = t.entities(), r = new Map(n.map((e) => [e.entity_id, e])), i = e.status ? WP(e.status, n, t.areas()) : null, a = e.query ? zb(n, t.areas(), e.query, {
 			limit: GP,
@@ -38478,6 +38480,10 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 							"aria-live": "polite",
 							children: e.message
 						}) : null,
+						e.question ? /* @__PURE__ */ (0, B.jsx)(Ou, {
+							variant: "body1",
+							children: e.question
+						}) : null,
 						s.map((e) => /* @__PURE__ */ (0, B.jsx)(Ou, {
 							variant: "body1",
 							children: e
@@ -38491,6 +38497,31 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 					children: /* @__PURE__ */ (0, B.jsx)(Ek, { fontSize: "small" })
 				})]
 			}),
+			e.question ? sent === "late" ? /* @__PURE__ */ (0, B.jsx)(Ou, {
+				variant: "body2",
+				role: "alert",
+				children: "This question is no longer open."
+			}) : /* @__PURE__ */ (0, B.jsx)(oC, {
+				direction: "row",
+				spacing: 1,
+				useFlexGap: !0,
+				sx: {
+					flexWrap: "wrap",
+					mb: 1.5
+				},
+				children: e.answers.map((n) => /* @__PURE__ */ (0, B.jsx)(ZS, {
+					key: n,
+					size: "large",
+					variant: n === e.answers[0] ? "contained" : "outlined",
+					"data-answer": n,
+					disabled: sent === "sending",
+					onClick: () => {
+						setSent("sending");
+						t.answer(e.id, n).catch(() => setSent("late"));
+					},
+					children: Yn(n)
+				}))
+			}) : null,
 			/* @__PURE__ */ (0, B.jsx)(mk, {
 				targets: l,
 				onNavigate: a

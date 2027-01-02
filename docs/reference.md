@@ -446,14 +446,15 @@ actions:
 
 The other fields above work too. `dynamic_assist_answer` carries `id`, `question` and `answer`: the answer exactly as you wrote it, or
 `no_answer` when the time is up. Who tapped is in the event's `context.user_id`. Each question gets one answer: the first tap wins, and
-the popup closes on every screen. With `user`, only that person can answer. Dismissing the popup only hides it on that screen. A restart
+the popup closes on every screen. With `user`, only that person can answer. Dismissing a question only hides it on that screen, until the page is reloaded. A restart
 of Home Assistant drops open questions without an answer, so give the wait a `timeout`.
 
 Several questions can wait at once. Give each its own `id`: they show together, newest first and below any message, each with its own
 buttons and time limit. Asking again with the same `id` replaces that question and restarts its time.
 
 Anyone who can reach a screen can tap, so do not use it to unlock or disarm something. Do not rely on it alone for something important:
-a question only reaches dashboards that are open when it is asked.
+a question only reaches open dashboards. One that opens later, or switches to another view, gets the questions that are still open, with
+the time they have left.
 
 Good to know: it only appears on dashboards that are open and visible (a sleeping phone shows it when it wakes), and only on views that
 include the card (the Ask chip is on every view). Text is shown as plain text, never as HTML; paths must be internal; and the card only

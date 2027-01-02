@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "dynamic_assist"
-VERSION = "0.6.2"
+VERSION = "0.7.0"
 URL_BASE = "/dynamic_assist"
 CARD_JS = "dynamic-assist-card.js"
 

@@ -38556,6 +38556,7 @@ function KP({ request: e, host: t, columns: n, onDismiss: r, onEngage: i, onNavi
 }
 // src/components/usePushed.ts
 // What automations show: at most one message, then the open questions, newest first. Each has its own timer.
+var dismissed = /* @__PURE__ */ new Set(); // on this page; every view has its own card, and each gets the open questions again
 function qP(e, t, n) {
 	let [r, i] = (0, _.useState)([]), a = (0, _.useRef)(new Map()), o = (0, _.useRef)(n), l = (0, _.useRef)(r);
 	o.current = n;
@@ -38565,7 +38566,7 @@ function qP(e, t, n) {
 		s(e), u(l.current.filter((t) => t.key !== e));
 		return l.current.length === 0;
 	}, [s, u]), c = (0, _.useCallback)(() => {
-		f(), l.current.length > 0 && u([]);
+		f(), l.current.forEach((e) => dismissed.add(e.key)), l.current.length > 0 && u([]);
 	}, [f, u]);
 	return (0, _.useEffect)(() => {
 		if (!t || !e.subscribeShow) return;
@@ -38580,7 +38581,8 @@ function qP(e, t, n) {
 			});
 			if (!r) return;
 			let i = r.question ? `question ${r.id}` : "message", c = l.current.filter((e) => e.key !== i);
-			s(i), u([...c.filter((e) => !e.question), {
+			if (t.again && (dismissed.has(i) || c.length < l.current.length)) return;
+			dismissed.delete(i), s(i), u([...c.filter((e) => !e.question), {
 				...r,
 				key: i
 			}, ...c.filter((e) => e.question)]), o.current.onShow(), r.closeAfter > 0 && a.current.set(i, setTimeout(() => n(i), r.closeAfter * 1e3));
@@ -38886,7 +38888,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 			host: x,
 			columns: h,
 			onDismiss: () => {
-				le.remove(e.key) && ee(!1);
+				dismissed.add(e.key), le.remove(e.key) && ee(!1);
 			},
 			onEngage: () => le.engage(e.key),
 			onNavigate: xe

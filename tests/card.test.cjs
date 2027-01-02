@@ -56,7 +56,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		connection: {
 			subscribeEvents: async () => () => {}, sendMessagePromise: async () => [], ...log.connection,
 			addEventListener: (type, run) => type === "ready" && log.ready.add(run), removeEventListener: (_type, run) => log.ready.delete(run),
-			subscribeMessage: async (send, message, options) => (message.type === "dynamic_assist/subscribe" ? (log.subscribed.push(options), log.refuse-- > 0 ? Promise.reject(new Error("unknown_command")) : ((log.push = (type, data) => send({ type: `dynamic_assist_${type}`, data })), () => {})) : (log.connection?.subscribeMessage ?? log.ask)(send, message)),
+			subscribeMessage: async (send, message, options) => (message.type === "dynamic_assist/subscribe" ? (log.subscribed.push(options), log.refuse-- > 0 ? Promise.reject(new Error("unknown_command")) : ((log.push = (type, data, more) => send({ type: `dynamic_assist_${type}`, data, ...more })), () => {})) : (log.connection?.subscribeMessage ?? log.ask)(send, message)),
 		},
 		callApi: async (_m, _p, body) => (log.assist.push(body.text), log.agents.push(body.agent_id), reply),
 		fetchWithAuth: async (_u, init) => {
@@ -695,6 +695,25 @@ test("the chip does not fold away while a question is open", async (t) => {
 	await until(unfolded, "the message again");
 	tapElsewhere();
 	await until(() => !unfolded(), "a tap elsewhere to fold a message", 250);
+});
+
+test("open questions delivered again show once, and not when they were dismissed here", async (t) => {
+	const card = await open(t, { config: { show_events: true } });
+	const again = (id) => card.log.push("show", { id, question: `${id}?` }, { again: true });
+	again("a"), again("b");
+	await until(() => pushedLabels(card).join() === "b?,a?", "both open questions");
+	card.click('[aria-label="a?"] [data-answer=yes]');
+	await until(() => card.all('[aria-label="a?"] [data-answer]').every((b) => b.disabled), "a to be sent");
+	again("a"); // reconnected while it is on screen
+	await new Promise((r) => setTimeout(r, 100));
+	assert.ok(card.all('[aria-label="a?"] [data-answer]').every((b) => b.disabled), "a question on screen is left alone");
+	card.click('[aria-label="b?"] [data-pushed-dismiss]');
+	await until(() => pushedLabels(card).join() === "a?", "b to be dismissed");
+	again("b");
+	await new Promise((r) => setTimeout(r, 100));
+	assert.deepEqual(pushedLabels(card), ["a?"]);
+	card.log.push("show", { id: "b", question: "b?" });
+	await until(() => pushedLabels(card).join() === "b?,a?", "b when it is really asked again");
 });
 
 test("a message without a question has no answer buttons", async (t) => {

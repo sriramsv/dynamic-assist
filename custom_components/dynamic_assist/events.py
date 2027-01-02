@@ -22,7 +22,7 @@ class OpenQuestions:
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self._hass = hass
-        self._open: dict[str, tuple[Question, CALLBACK_TYPE | None]] = {}
+        self._open: dict[str, tuple[Question, CALLBACK_TYPE | None, dict[str, Any], float]] = {}
         entry.async_on_unload(hass.bus.async_listen(EVENT_SHOW, self._asked))
         entry.async_on_unload(self._stop)
 
@@ -38,7 +38,16 @@ class OpenQuestions:
             self._fire(question, NO_ANSWER)
 
         timer = async_call_later(self._hass, question.timeout, expired) if question.timeout else None
-        self._open[question.id] = (question, timer)
+        self._open[question.id] = (question, timer, dict(event.data), self._hass.loop.time() + question.timeout)
+
+    @callback
+    def still_open(self) -> list[dict[str, Any]]:
+        """The show data of the open questions, oldest first, with the time that is left."""
+        now = self._hass.loop.time()
+        return [
+            {**data, "close_after": max(1, round(until - now)) if question.timeout else 0}
+            for question, _, data, until in self._open.values()
+        ]
 
     @callback
     def answer(self, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> bool:
@@ -51,7 +60,7 @@ class OpenQuestions:
         return True
 
     def _take(self, question_id: str) -> None:
-        _, timer = self._open.pop(question_id, (None, None))
+        timer = self._open.pop(question_id, (None, None))[1]
         if timer:
             timer()
 
@@ -67,7 +76,10 @@ class OpenQuestions:
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe"})
 @callback
 def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Send the card what automations show, and the answers, so that other screens can close."""
+    """Send the card what automations show, and the answers, so that other screens can close.
+
+    A screen that opens late first gets the questions that are still open.
+    """
 
     @callback
     def forward(event: Event) -> None:
@@ -76,6 +88,9 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     unsubs = [hass.bus.async_listen(name, forward) for name in (EVENT_SHOW, EVENT_ANSWER)]
     connection.subscriptions[msg["id"]] = lambda: [unsub() for unsub in unsubs]
     connection.send_result(msg["id"])
+    if questions := hass.data.get(DOMAIN, {}).get("questions"):
+        for data in questions.still_open():
+            connection.send_event(msg["id"], {"type": EVENT_SHOW, "data": data, "again": True})
 
 
 @websocket_api.websocket_command(
